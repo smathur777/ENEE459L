@@ -7,10 +7,10 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
-from tensors import (
-    Tensor,
-    TensorError,
-)
+if __package__:
+    from .tensors import Tensor, TensorError
+else:
+    from tensors import Tensor, TensorError
 
 # The three the lab builds. `int4` exists in `tensors.DTYPE_BYTES` and is not
 # here, because a four-bit build of a model this small is Lecture 06 slide 26's

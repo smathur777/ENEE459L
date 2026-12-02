@@ -310,15 +310,49 @@ def residual_against_floor(residual_ms_: float, residual_rms_ms: float,
 
 
 def window_covers_residual(window_s: float, residual_ms_: float) -> dict[str, Any]:
-    pass
+    window_ms = _positive(window_s, "window_s") * MS_PER_S
+    residual = _nonneg(residual_ms_, "residual_ms")
+    if residual == 0.0:
+        raise SkewError(
+            "A zero residual may indicate that both streams use the same event source."
+        )
+
+    margin = window_ms / residual
+    return {
+        "window_ms": window_ms,
+        "residual_ms": residual,
+        "margin": margin,
+        "covers": window_ms > residual,
+        "comfortable": margin >= COMFORTABLE_MARGIN,
+    }
 
 
 def coverage(half_width_ms: float, hop_ms: float, frame_ms: float) -> float:
-   pass
+    width = _nonneg(half_width_ms, "half_width_ms")
+    a, b = sorted((_positive(hop_ms, "hop_ms"), _positive(frame_ms, "frame_ms")))
+    knee_lo = (b - a) / 2.0
+    knee_hi = a + knee_lo
+
+    if width <= knee_lo:
+        return 2.0 * width / b
+    if width >= knee_hi:
+        return 1.0
+
+    # Factor the difference of squares to retain precision near the plateau.
+    edge_width = width - knee_lo
+    plateau_coverage = 2.0 * knee_lo / b
+    edge_coverage = (edge_width / b) * (2.0 - edge_width / a)
+    return min(1.0, plateau_coverage + edge_coverage)
 
 
 def coverage_knee(hop_ms: float, frame_ms: float) -> dict[str, float]:
-    pass
+    a, b = sorted((_positive(hop_ms, "hop_ms"), _positive(frame_ms, "frame_ms")))
+    plateau_ends_ms = (b - a) / 2.0
+    return {
+        "plateau_ends_ms": plateau_ends_ms,
+        "full_ms": a + plateau_ends_ms,
+        "coverage_at_plateau": 2.0 * plateau_ends_ms / b,
+    }
 
 
 def uncompensated_half_window_ms(skew_ms: float, residual_ms_: float) -> float:

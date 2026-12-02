@@ -150,17 +150,58 @@ def rms_skew_ms(hop_ms: float, frame_ms_: float) -> float:
 
 
 def quantisation_floor(hop_ms: float, frame_ms_: float) -> dict[str, Any]:
-    pass
+    hop = _positive(hop_ms, "hop_ms")
+    frame = _positive(frame_ms_, "frame_ms")
+    worst_case = worst_case_skew_ms(hop, frame)
+    rms = rms_skew_ms(hop, frame)
+    hop_variance = hop * hop
+    frame_variance = frame * frame
+
+    return {
+        "worst_case_ms": worst_case,
+        "rms_ms": rms,
+        "ratio": worst_case / rms,
+        "dominant": "hop" if hop >= frame else "frame",
+        "dominant_share": max(hop_variance, frame_variance) / (hop_variance + frame_variance),
+    }
 
 
 def stamp_triple(capture_s: float, available_s: float,
                  decided_s: float) -> dict[str, float]:
-    pass
+    capture = _nonneg(capture_s, "capture_s")
+    available = _nonneg(available_s, "available_s")
+    decided = _nonneg(decided_s, "decided_s")
+    if available < capture or decided < available:
+        raise ClockError(
+            "Expected capture_s <= available_s <= decided_s, "
+            f"got {capture}, {available}, {decided}."
+        )
+
+    return {
+        "capture_s": capture,
+        "available_s": available,
+        "decided_s": decided,
+        "to_available_ms": (available - capture) * MS_PER_S,
+        "to_decided_ms": (decided - available) * MS_PER_S,
+        "total_ms": (decided - capture) * MS_PER_S,
+    }
 
 
 def clock_agreement_ms(readings_a: Sequence[float],
                        readings_b: Sequence[float]) -> float:
-    pass
+    a = list(readings_a)
+    b = list(readings_b)
+    if not a or not b:
+        raise ClockError("Both clocks must have at least one reading.")
+    if len(a) != len(b):
+        raise ClockError("Both clocks must have the same number of readings.")
+
+    worst = 0.0
+    for index, (reading_a, reading_b) in enumerate(zip(a, b)):
+        x = _finite(reading_a, f"readings_a[{index}]")
+        y = _finite(reading_b, f"readings_b[{index}]")
+        worst = max(worst, abs(x - y))
+    return worst * MS_PER_S
 
 
 def queue_ms(capture_s: float, available_s: float) -> float:
